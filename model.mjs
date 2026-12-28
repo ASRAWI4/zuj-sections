@@ -13,10 +13,7 @@ export const active=r=>r.status!=='cancelled';
 export const mine=(s,id)=>s.requests.find(r=>r.course===id&&active(r));
 export const demand=(s,c)=>c.others+Number(!!mine(s,c.id));
 export function initial(){
- const make=(id,c,status,at)=>({id,course:c,section:1,status,at,notes:'',notify:true});
- return {version:1,alerts:true,updated:'2026-12-18T13:25:00+03:00',decisions:{'0112310':{type:'approved',capacity:35,section:6},'0420123':{type:'approved',capacity:45,section:6}},
- requests:[make('r1','0420115','pending','2026-12-18T13:22:00+03:00'),make('r2','0420123','approved','2026-12-18T13:15:00+03:00'),make('r3','0420101','pending','2026-12-18T13:08:00+03:00')],
- messages:[{id:'m1',course:'0420123',section:6,at:'2026-12-18T13:24:00+03:00',read:false}]};
+ return {version:3,alerts:true,updated:new Date().toISOString(),decisions:{},requests:[],messages:[]};
 }
 export function apply(s,a){
  const fail=m=>{throw Error(m)};
