@@ -1,9 +1,9 @@
 import {courses,course,active,mine,demand,initial,apply} from './model.mjs';
 import {i,esc,btn,attr,tbl,stamp,toggle,badge} from './ui.mjs';
-const $=s=>document.querySelector(s), dialog=$('#dialog'), key='zuj.hci.additional-sections.v1';
+const $=s=>document.querySelector(s), dialog=$('#dialog'), key='zuj.hci.additional-sections.v2';
 let storageIssue=false;
 function read(){
- try{const raw=localStorage.getItem(key);if(!raw)return initial();const x=JSON.parse(raw);if(x.version!==1||!Array.isArray(x.requests)||!x.decisions||!Array.isArray(x.messages))throw Error();return x}
+ try{const raw=localStorage.getItem(key);if(!raw)return initial();const x=JSON.parse(raw);if(x.version!==2||!Array.isArray(x.requests)||!x.decisions||!Array.isArray(x.messages))throw Error();return x}
  catch{storageIssue=true;return initial()}
 }
 let state=read(), selected='0420115', page=1, group='all', formState=null, timer, lastTrigger=null;
@@ -20,9 +20,10 @@ function status(c){
  return badge(c.id==='0112211'?'':'pending',labels[c.id]||'قيد الدراسة')
 }
 function chrome(chief){
+ localStorage.removeItem('zuj.hci.additional-sections.v1');
  const unread=chief?0:state.messages.filter(m=>!m.read).length;
  const iconButton=(a,k,l,n)=>btn(a,i(k)+`<span class="counter">${n}</span>`,'topicon',`aria-label="${l} (${n})" title="${l}"`);
- $('#header').innerHTML=`<div class="brand">${chief?btn('menu',i('menu'),'mobileNav','aria-label="فتح قائمة التنقل" aria-controls="side" aria-expanded="false"'):''}<img src="ZUJ.png" alt="شعار جامعة الزيتونة الأردنية"><div><strong>${chief?'البوابة الإلكترونية':'جامعة الزيتونة الأردنية'}</strong>${chief?'':'<small>البوابة الإلكترونية</small>'}</div></div><div class="account"><b dir="ltr">202412053</b>${btn('role',i('user')+(chief?'رئيس القسم':'طالب'),'rolebtn','title="تبديل الواجهة" aria-label="تبديل الواجهة بين الطالب ورئيس القسم"')}<div class="accountControls">${iconButton('notifications','bell','الإشعارات',unread)}${iconButton('inbox','mail','البريد الإلكتروني',unread)}</div></div>`;
+ $('#header').innerHTML=`<div class="brand">${chief?btn('menu',i('menu'),'mobileNav','aria-label="فتح قائمة التنقل" aria-controls="side" aria-expanded="false"'):''}<img src="ZUJ.png" alt="شعار جامعة الزيتونة الأردنية"><div><strong>${chief?'البوابة الإلكترونية':'جامعة الزيتونة الأردنية'}</strong>${chief?'':'<small>البوابة الإلكترونية</small>'}</div></div><div class="account"><b dir="ltr">202211461</b>${btn('role',i('user')+(chief?'رئيس القسم':'طالب'),'rolebtn','title="تبديل الواجهة" aria-label="تبديل الواجهة بين الطالب ورئيس القسم"')}<div class="accountControls">${iconButton('notifications','bell','الإشعارات',unread)}${iconButton('inbox','mail','البريد الإلكتروني',unread)}</div></div>`;
  const nav=[['chief','home','الصفحة الرئيسية'],['chief','list','طلبات الشعب الإضافية'],['reports','chart','تقارير القسم'],['courses','book','المواد'],['sections','users','الشعب'],['settings','gear','الإعدادات']];
  $('#side').innerHTML=chief?'<nav>'+nav.map(([a,k,l],n)=>btn(a,i(k)+l,'',n===1?'aria-current="page"':'')).join('')+'</nav><hr>'+btn('student',i('swap')+'واجهة الطالب'):'';
 }
@@ -65,7 +66,7 @@ function modal(title,body,foot=''){
 }
 dialog.addEventListener('close',()=>{if(lastTrigger?.isConnected)lastTrigger.focus();else $('#main').focus({preventScroll:true})});
 const closeButton=()=>btn('close','إلغاء');
-const summary=c=>`<div class="summary"><p><b>المادة:</b> ${c.name}</p><p><b>رمز المقرر:</b> ${c.id}</p><p><b>الحالة الحالية:</b> ${status(c)}</p></div>`;
+const summary=c=>`<div class="summary"><p><b>المادة:</b> ${c.name}</p><p><b>رمز المقرر:</b> ${c.id}</p><p></div>`;
 function requestForm(c,sec,r){
  formState={type:r?'edit':'new',course:c.id,id:r?.id,section:sec};
  modal(r?'مراجعة وتعديل الطلب':'طلب فتح شعبة إضافية للمادة',summary(c)+`<div class="info">${i('info')} سيتم إرسال طلبك مباشرة إلى رئيس القسم وقسم التسجيل لدراسة فتح شعبة إضافية للمادة.</div><label class="field">ملاحظات إضافية (اختياري)<textarea id="notes" maxlength="250" placeholder="مثال: المادة مطلوبة للتخرج أو يوجد تعارض مع الشعب الأخرى...">${esc(r?.notes||'')}</textarea></label><div class="count" dir="ltr"><span id="charCount">${(r?.notes||'').length}</span> / 250</div>`+toggle('notify','إشعار عند فتح شعبة جديدة للمادة (عبر البريد الإلكتروني أو البوابة)',r?.notify??true),btn('submit',i('send')+(r?'حفظ التعديلات':'إرسال الطلب'),'green')+closeButton());
@@ -111,7 +112,7 @@ async function handle(b){
  case 'new':if(mine(state,c.id)){note('لديك طلب لهذا المقرر.');break}requestForm(c,Number(b.dataset.section));break;
  case 'edit':if(r)requestForm(course(r.course),r.section,r);break;
  case 'submit':{const data={...formState,notes:$('#notes').value,notify:$('#notify').checked};await change(data);if(data.type==='new')success(mine(state,data.course));else done('تم حفظ تعديلات الطلب.');break}
- case 'cancel':formState={id:r.id};modal('إلغاء الطلب',`<p>هل تريد إلغاء طلب فتح شعبة إضافية لمادة <b>${course(r.course).name}</b>؟</p>`,btn('confirmCancel','تأكيد إلغاء الطلب','green')+btn('close','الاحتفاظ بالطلب'));break;
+ case 'cancel':formState={id:r.id};modal('إلغاء الطلب',`<p>هل تريد إلغاء طلب ءئفتح شعبة إضافية لمادة <b>${course(r.course).name}</b>؟</p>`,btn('confirmCancel','تأكيد إلغاء الطلب','green')+btn('close','الاحتفاظ بالطلب'));break;
  case 'confirmCancel':await change({type:'cancel',id:formState.id});done('تم إلغاء الطلب.');break;
  case 'register':formState={id:r.id};modal('التسجيل في الشعبة الجديدة',summary(course(r.course))+'<p>هل تريد التسجيل في الشعبة الإضافية التي وافق رئيس القسم على فتحها؟</p>',btn('confirmRegister','تأكيد التسجيل','green')+closeButton());break;
  case 'confirmRegister':await change({type:'register',id:formState.id});done('تم التسجيل في الشعبة الجديدة.');break;
