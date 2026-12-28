@@ -1,9 +1,9 @@
 import {courses,course,active,mine,demand,initial,apply} from './model.mjs';
 import {i,esc,btn,attr,tbl,stamp,toggle,badge} from './ui.mjs';
-const $=s=>document.querySelector(s), dialog=$('#dialog'), key='zuj.hci.additional-sections.v3';
+const $=s=>document.querySelector(s), dialog=$('#dialog'), key='zuj.hci.additional-sections.v5';
 let storageIssue=false;
 function read(){
- try{const raw=localStorage.getItem(key);if(!raw)return initial();const x=JSON.parse(raw);if(x.version!==3||!Array.isArray(x.requests)||!x.decisions||!Array.isArray(x.messages))throw Error();return x}
+ try{const raw=localStorage.getItem(key);if(!raw)return initial();const x=JSON.parse(raw);if(x.version!==5||!Array.isArray(x.requests)||!x.decisions||!Array.isArray(x.messages))throw Error();return x}
  catch{storageIssue=true;return initial()}
 }
 let state=read(), selected='0420115', page=1, group='all', formState=null, timer, lastTrigger=null;
@@ -11,17 +11,19 @@ const routes=['chief','tracking','catalog'];
 const route=()=>routes.includes(location.hash.slice(1))?location.hash.slice(1):'chief';
 const go=r=>{if(dialog.open)dialog.close();if(route()===r){render();$('#main').focus()}else location.hash=r};
 const note=t=>{clearTimeout(timer);$('#notice').textContent=t;timer=setTimeout(()=>$('#notice').textContent='',5000)};
-const activeCourses=()=>courses.filter(c=>demand(state,c)>0);
+const activeCourses=()=>courses.filter(c=>state.requests.some(r=>r.course===c.id&&active(r)));
 const approved=()=>Object.values(state.decisions).filter(d=>d.type==='approved');
 function status(c){
  const d=state.decisions[c.id];if(d?.type==='approved')return badge('approved',i('check')+' تم الموافقة — تم فتح شعبة '+d.section);
  if(d?.type==='rejected')return badge('rejected','تم رفض الطلب');
- const labels={'0112342':'سيتم فتح شعبة إضافية قريباً','0112216':'قيد دراسة فتح شعبة جديدة','0112360':'قيد الدراسة والمراجعة','0112211':'لا يمكن إضافة شعبة حالياً'};
- return badge(c.id==='0112211'?'':'pending',labels[c.id]||'قيد الدراسة')
+ return badge('pending','قيد المراجعة')
 }
 function chrome(chief){
  localStorage.removeItem('zuj.hci.additional-sections.v1');
  localStorage.removeItem('zuj.hci.additional-sections.v2');
+ localStorage.removeItem('zuj.hci.additional-sections.v3');
+ localStorage.removeItem('zuj.hci.additional-sections.v4');
+ for(let index=sessionStorage.length-1;index>=0;index--){const storageKey=sessionStorage.key(index);if(storageKey?.startsWith('zuj.hci.additional-sections.'))sessionStorage.removeItem(storageKey)}
  const unread=chief?0:state.messages.filter(m=>!m.read).length;
  const iconButton=(a,k,l,n)=>btn(a,i(k)+`<span class="counter">${n}</span>`,'topicon',`aria-label="${l} (${n})" title="${l}"`);
  $('#header').innerHTML=`<div class="brand">${chief?btn('menu',i('menu'),'mobileNav','aria-label="فتح قائمة التنقل" aria-controls="side" aria-expanded="false"'):''}<img src="ZUJ.png" alt="شعار جامعة الزيتونة الأردنية"><div><strong>${chief?'البوابة الإلكترونية':'جامعة الزيتونة الأردنية'}</strong>${chief?'':'<small>البوابة الإلكترونية</small>'}</div></div><div class="account"><b dir="ltr">202211461</b>${btn('role',i('user')+(chief?'رئيس القسم':'طالب'),'rolebtn','title="تبديل الواجهة" aria-label="تبديل الواجهة بين الطالب ورئيس القسم"')}<div class="accountControls">${iconButton('notifications','bell','الإشعارات',unread)}${iconButton('inbox','mail','البريد الإلكتروني',unread)}</div></div>`;
@@ -29,16 +31,16 @@ function chrome(chief){
  $('#side').innerHTML=chief?'<nav>'+nav.map(([a,k,l],n)=>btn(a,i(k)+l,'',n===1?'aria-current="page"':'')).join('')+'</nav><hr>'+btn('student',i('swap')+'واجهة الطالب'):'';
 }
 function chiefView(){
- const list=activeCourses(), top=list.reduce((a,b)=>demand(state,b)>demand(state,a)?b:a);
+ const list=activeCourses(), top=list.reduce((a,b)=>demand(state,b)>demand(state,a)?b:a,null);
  const metric=(icon,value,label,color)=>`<article class="metric" style="--ink:${color}">${i(icon)}<strong>${value}</strong><span>${label}</span></article>`;
  const rows=list.map((c,n)=>{const decision=state.decisions[c.id],d=attr('course',c.id);return [n+1,c.id,c.name,demand(state,c),c.sections+' شعب مغلقة',status(c),'<div class="actions">'+(decision?btn('detail',i('eye')+(decision.type==='approved'?'عرض الشعبة المفتوحة':'عرض القرار'),'compact',d):btn('approve',i('plus')+'الموافقة وفتح شعبة جديدة','green compact',d)+btn('decision',i('gear')+'تعديل الحالة','compact',d))+'</div>']});
- return `<section class="hero"><h1>طلبات فتح شعب إضافية للمواد المغلقة</h1><p>إحصائيات وطلبات الطلبة للشعب المغلقة خلال فترة التسجيل الحالية</p></section><div class="metrics">${metric('plusUser',demand(state,top)+' طالب','الأكثر طلباً: '+top.name+'<small>('+top.id+')</small>','#b78316')}${metric('users',approved().length,'شعب تمت الموافقة عليها','#258b59')}${metric('file',list.length,'مواد مغلقة مطلوبة','#8e42b4')}${metric('users',list.reduce((t,c)=>t+demand(state,c),0),'إجمالي طلبات الطلاب','#3679c0')}</div><section class="panel"><h2>جدول طلبات فتح شعب إضافية وإدارة القرارات</h2><div class="tablewrap chiefTable" tabindex="0" aria-label="طلبات المقررات">${tbl(['#','رمز المقرر','اسم المقرر','عدد الطلاب الراغبين','الشعب الحالية','الحالة المعروضة للطلاب','الإجراء / القرار'],rows)}</div><div class="panelFoot">${btn('export',i('down')+'تصدير طلبات الشعب (CSV)','green')}${btn('refresh',i('refresh')+'آخر تحديث للطلبات: '+stamp(state.updated),'textBtn muted')}</div></section>`;
+ return `<section class="hero"><h1>طلبات فتح شعب إضافية للمواد المغلقة</h1><p>إحصائيات وطلبات الطلبة للشعب المغلقة خلال فترة التسجيل الحالية</p></section><div class="metrics">${metric('plusUser',top?demand(state,top)+' طالب':0,top?'الأكثر طلباً: '+top.name+'<small>('+top.id+')</small>':'لا توجد طلبات حالياً','#b78316')}${metric('users',approved().length,'شعب تمت الموافقة عليها','#258b59')}${metric('file',list.length,'مواد مغلقة مطلوبة','#8e42b4')}${metric('users',list.reduce((t,c)=>t+demand(state,c),0),'إجمالي طلبات الطلاب','#3679c0')}</div><section class="panel"><h2>جدول طلبات فتح شعب إضافية وإدارة القرارات</h2><div class="tablewrap chiefTable" tabindex="0" aria-label="طلبات المقررات">${rows.length?tbl(['#','رمز المقرر','اسم المقرر','عدد الطلاب الراغبين','الشعب الحالية','الحالة المعروضة للطلاب','الإجراء / القرار'],rows):'<table><thead><tr><th>#</th><th>رمز المقرر</th><th>اسم المقرر</th><th>عدد الطلاب الراغبين</th><th>الشعب الحالية</th><th>الحالة المعروضة للطلاب</th><th>الإجراء / القرار</th></tr></thead><tbody><tr><td colspan="7" class="empty-state">لا توجد طلبات حالياً</td></tr></tbody></table>'}</div><div class="panelFoot">${btn('export',i('down')+'تصدير طلبات الشعب (CSV)','green')}${btn('refresh',i('refresh')+'آخر تحديث للطلبات: '+stamp(state.updated),'textBtn muted')}</div></section>`;
 }
 function trackView(){
  const rows=state.requests.map((r,n)=>{const c=course(r.course), d=state.decisions[c.id],key=attr('id',r.id);
  const labels={pending:i('clock')+' قيد المراجعة [انتظار قرار رئيس القسم]',approved:i('check')+' تم الموافقة — تم فتح شعبة جديدة (شعبة '+d?.section+')',registered:'تم التسجيل في الشعبة الجديدة',rejected:'تم رفض الطلب',cancelled:'تم إلغاء الطلب'};
  return [n+1,c.id,c.name,stamp(r.at),badge(r.status,labels[r.status]),`<div class="actions">${r.status==='pending'?btn('edit','مراجعة وتعديل','textBtn compact',key)+btn('cancel','إلغاء الطلب','textBtn compact',key):r.status==='approved'?btn('register','تسجيل الآن','green',key):r.status==='rejected'?btn('detail','سبب الرفض','compact',attr('course',c.id)):'—'}</div>`]});
- return `<section class="panel tracking studentMain"><h1 class="bar">متابعة طلبات الشعب الإضافية للمواد المغلقة</h1><div class="trackBody"><div class="info">${i('info')} يمكنك هنا متابعة حالة طلباتك لفتح شعب إضافية للمواد التي كانت مغلقة، والاطلاع على قرارات رئيس القسم.</div><div class="tablewrap" tabindex="0" aria-label="حالة طلباتي">${tbl(['#','رمز المقرر','اسم المقرر','تاريخ ووقت الطلب','الحالة','الإجراء'],rows)}</div></div><div class="panelFoot">${btn('catalog',i('back')+'العودة إلى صفحة التسجيل الرئيسية')}${toggle('alerts','إرسال إشعار فوري فور فتح أي شعبة جديدة للمواد المطلوبة (عبر البريد الإلكتروني والإشعارات)',state.alerts)}</div></section>`;
+ return `<section class="panel tracking studentMain"><h1 class="bar">متابعة طلبات الشعب الإضافية للمواد المغلقة</h1><div class="trackBody"><div class="info">${i('info')} يمكنك هنا متابعة حالة طلباتك لفتح شعب إضافية للمواد التي كانت مغلقة، والاطلاع على قرارات رئيس القسم.</div><div class="tablewrap" tabindex="0" aria-label="حالة طلباتي">${rows.length?tbl(['#','رمز المقرر','اسم المقرر','تاريخ ووقت الطلب','الحالة','الإجراء'],rows):'<p class="empty-state" role="status">لا توجد طلبات حالياً</p>'}</div></div><div class="panelFoot">${btn('catalog',i('back')+'العودة إلى صفحة التسجيل الرئيسية')}${toggle('alerts','إرسال إشعار فوري فور فتح أي شعبة جديدة للمواد المطلوبة (عبر البريد الإلكتروني والإشعارات)',state.alerts)}</div></section>`;
 }
 function catalogView(){
  const sequence=['0420101','0420115','0420123',...courses.slice(9).map(c=>c.id),...courses.slice(0,6).map(c=>c.id)];
