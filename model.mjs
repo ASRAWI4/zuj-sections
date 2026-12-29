@@ -38,8 +38,16 @@ export function apply(s,a){
   s.decisions[c.id]=a.type==='approved'?{type:a.type,capacity:a.capacity,section:c.sections+4}:{type:a.type,reason:a.reason.trim()};
   for(const req of s.requests.filter(x=>x.course===c.id&&x.status==='pending')){
    req.status=a.type;
-   if(a.type==='approved'&&req.notify&&s.alerts)s.messages.unshift({id:crypto.randomUUID(),course:c.id,section:s.decisions[c.id].section,at:now,read:false});
+   if(a.type==='approved'&&req.notify&&s.alerts&&!s.messages.some(m=>m.requestId===req.id))s.messages.unshift({id:crypto.randomUUID(),requestId:req.id,course:c.id,section:s.decisions[c.id].section,at:now,read:false});
   }
+ } else if(a.type==='undo'){
+  if(!c||!decision||!['approved','rejected'].includes(decision.type))fail('لا يوجد قرار يمكن التراجع عنه.');
+  const affected=s.requests.filter(x=>x.course===c.id&&(x.status===decision.type||(decision.type==='approved'&&x.status==='registered')));
+  if(!affected.length)fail('لا يوجد طلب مرتبط بهذا القرار.');
+  const requestIds=new Set(affected.map(x=>x.id));
+  affected.forEach(x=>{x.status='pending'});
+  s.messages=s.messages.filter(m=>!requestIds.has(m.requestId)&&!(decision.type==='approved'&&m.course===c.id&&m.section===decision.section));
+  delete s.decisions[c.id];
  } else if(a.type==='register'){
   if(r?.status!=='approved'||!s.decisions[r.course]?.capacity)fail('الشعبة غير متاحة للتسجيل.');
   r.status='registered';
